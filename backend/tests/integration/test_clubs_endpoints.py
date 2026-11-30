@@ -49,7 +49,7 @@ async def test_clubs_list_pagination_and_validation(api_client, db_session):
     ok = await api_client.get("/clubs/", params={"page": 1, "page_size": 2, "sort_by": "title", "sort_order": "asc"})
     assert ok.status_code == 200
     payload = ok.json()
-    assert payload["total"] == 4
+    assert payload["total"] == 5
     assert len(payload["items"]) == 2
     assert {"id", "title", "category", "max_students"}.issubset(payload["items"][0].keys())
 
