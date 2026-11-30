@@ -31,7 +31,7 @@ async def test_external_weather_service_requires_city():
 @pytest.mark.asyncio
 async def test_external_weather_service_requires_api_key():
     svc = ExternalWeatherService(api_key="", min_interval_s=0)
-    with pytest.raises(ExternalWeatherServiceError, match="API key is not configured"):
+    with pytest.raises(ExternalWeatherServiceError, match="invalid API key"):
         await svc.get_current_by_city("Moscow")
 
 
