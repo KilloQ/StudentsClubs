@@ -4,7 +4,7 @@
 
 | Уровень | Где находится | Команда |
 |---|---|---|
-| Backend unit | `backend/tests/unit/` | `cd backend; python -m pytest -m unit -q` |
+| Backend integration (club API) | `backend/tests/integration/test_clubs_endpoints.py` | `cd backend; python -m pytest tests/integration/test_clubs_endpoints.py -q` |
 | Backend integration | `backend/tests/integration/` | `cd backend; python -m pytest -m integration -q` |
 | Frontend unit/integration | `frontend/src/**/*.test.ts(x)` | `cd frontend; npm ci; npm test` |
 | E2E | `frontend/e2e/` | `cd frontend; npm run test:e2e` |
@@ -33,7 +33,7 @@ Backend-тесты используют pytest/pytest-asyncio и SQLite in-memor
 
 ## CI
 
-Workflow `.github/workflows/ci-cd.yml` запускается для pull request в `main` при открытии, повторном открытии и добавлении коммитов. Он устанавливает backend dependencies и запускает unit-тесты (`python -m pytest -m unit -q`), затем устанавливает frontend dependencies и проверяет production build (`npm run build`). Оба job обязательны для deploy, который запускается только при push в `main`.
+Workflow `.github/workflows/ci-cd.yml` запускается для pull request в `main` при открытии, повторном открытии и добавлении коммитов. Он устанавливает backend dependencies и проверяет API кружков (`python -m pytest tests/integration/test_clubs_endpoints.py -q`), затем устанавливает frontend dependencies и проверяет production build (`npm run build`). Оба job обязательны для deploy, который запускается только при push в `main`.
 
 ## Рекомендуемый критерий завершения
 

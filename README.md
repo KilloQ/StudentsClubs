@@ -78,7 +78,7 @@ docker compose up -d --build
 - Frontend lint/build: `npm run lint` и `npm run build`.
 - End-to-end: `npm run test:e2e` (нужен запущенный проект и установленный браузер Playwright).
 
-Для изолированных backend-тестов используйте `python -m pytest -m unit -q` из `backend/`. Workflow `.github/workflows/ci-cd.yml` автоматически запускает их и сборку frontend при открытии pull request в `main` и добавлении коммитов. Подробности окружения и тестирования приведены в [`docs/04-testing.md`](docs/04-testing.md). Сборка, выпуск и развёртывание описаны в [`docs/05-deployment.md`](docs/05-deployment.md).
+Для проверки API кружков выполните `python -m pytest tests/integration/test_clubs_endpoints.py -q` из `backend/`. Workflow `.github/workflows/ci-cd.yml` автоматически запускает эти тесты и сборку frontend при открытии pull request в `main` и добавлении коммитов. Подробности окружения и тестирования приведены в [`docs/04-testing.md`](docs/04-testing.md). Сборка, выпуск и развёртывание описаны в [`docs/05-deployment.md`](docs/05-deployment.md).
 
 ## Репозиторий
 
