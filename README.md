@@ -78,11 +78,11 @@ docker compose up -d --build
 - Frontend lint/build: `npm run lint` и `npm run build`.
 - End-to-end: `npm run test:e2e` (нужен запущенный проект и установленный браузер Playwright).
 
-Подробности окружения и фактическое состояние CI приведены в [`docs/04-testing.md`](docs/04-testing.md). Сборка, выпуск и развёртывание описаны в [`docs/05-deployment.md`](docs/05-deployment.md).
+Для изолированных backend-тестов используйте `python -m pytest -m unit -q` из `backend/`. Workflow `.github/workflows/ci-cd.yml` автоматически запускает их и сборку frontend при открытии pull request в `main` и добавлении коммитов. Подробности окружения и тестирования приведены в [`docs/04-testing.md`](docs/04-testing.md). Сборка, выпуск и развёртывание описаны в [`docs/05-deployment.md`](docs/05-deployment.md).
 
 ## Репозиторий
 
-Исходный репозиторий: [KilloQ/StudentsClubs](https://github.com/KilloQ/StudentsClubs). Проект написан автором репозитория; это не форк, upstream не используется. Работа над лабораторной ведётся в ветке `lab-1`; слияние в `main` и тег выполняются после ревью и согласования в соответствии с требованиями курса.
+Исходный репозиторий: [KilloQ/StudentsClubs](https://github.com/KilloQ/StudentsClubs). Проект написан автором репозитория; это не форк, upstream не используется. Работа над лабораторной № 4 ведётся в ветке `lab-4`; слияние в `main` и тег `lab-4` выполняются после ревью и успешного CI в соответствии с требованиями курса.
 
 ## Лицензия
 

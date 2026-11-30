@@ -33,7 +33,7 @@ Backend-тесты используют pytest/pytest-asyncio и SQLite in-memor
 
 ## CI
 
-Workflow `.github/workflows/ci-cd.yml` настроен на push/PR в `main`, но фактически backend/frontend jobs закомментированы. Deploy job ссылается в `needs` на неактивные jobs. Поэтому workflow не считается рабочим gate для тестов/развёртывания; это замечание вынесено в черновик issue.
+Workflow `.github/workflows/ci-cd.yml` запускается для pull request в `main` при открытии, повторном открытии и добавлении коммитов. Он устанавливает backend dependencies и запускает unit-тесты (`python -m pytest -m unit -q`), затем устанавливает frontend dependencies и проверяет production build (`npm run build`). Оба job обязательны для deploy, который запускается только при push в `main`.
 
 ## Рекомендуемый критерий завершения
 
