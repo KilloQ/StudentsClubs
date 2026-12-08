@@ -14,7 +14,7 @@ until pg_isready -h "${POSTGRES_HOST:-postgres}" -p "${POSTGRES_PORT:-5432}" -U 
 done
 
 echo "Running DB init (create tables/migrations)..."
-python -m app.db.init_db || true
+python -m app.db.init_db
 
 echo "Starting Uvicorn..."
 exec uvicorn app.main:app --host 0.0.0.0 --port 8000

@@ -1,58 +1,31 @@
-# Тестирование
+# Тестирование и приёмка ЛР6
 
-## Тестовые уровни и команды
+Спецификация: [FR и US](01-requirements.md). Обязательные требования: FR-1, FR-2, FR-3, FR-4, FR-5, FR-7.
 
-| Уровень | Где находится | Команда |
-|---|---|---|
-| Backend integration (club API) | `backend/tests/integration/test_clubs_endpoints.py` | `cd backend; python -m pytest tests/integration/test_clubs_endpoints.py -q` |
-| Backend integration | `backend/tests/integration/` | `cd backend; python -m pytest -m integration -q` |
-| Frontend unit/integration | `frontend/src/**/*.test.ts(x)` | `cd frontend; npm ci; npm test` |
-| E2E | `frontend/e2e/` | `cd frontend; npm run test:e2e` |
-| Lint | Frontend | `cd frontend; npm run lint` |
-| Types/build | Frontend | `cd frontend; npm run build` |
-| Smoke check | UI, API health и каталог через прокси | Из корня: `.\scripts\check-health.ps1` |
+08.12.2026, Windows, Docker Desktop: `docker compose config --quiet` — код 0; `docker compose run --build --rm -T tests` — **14 passed, 1 warning**, код 0. Предупреждение Pydantic: устаревший class Config.
 
-Backend-тесты используют pytest/pytest-asyncio и SQLite in-memory fixture из `backend/tests/conftest.py`. Frontend unit/integration проверки выполняются Vitest и Testing Library. E2E использует Playwright и требует работающего приложения и установленного browser binary.
+Все пути тестов ниже относительно backend/tests/integration. Полный suite выполняется общей командой выше. Для отдельного теста: `docker compose run --build --rm -T tests tests/integration/test_release_acceptance.py::test_release_club_lifecycle`. Fixtures создают SQLite in-memory для каждого теста, рабочая БД не затрагивается. В lifecycle/roles тестах пользователь подставляется dependency override; реальные регистрация, вход и отзыв refresh проверяются отдельно.
 
-Для локального запуска тестов установите Python 3.12 dependencies командой `python -m pip install -r backend/requirements.txt`; frontend dependencies — командой `npm ci` из `frontend/`. При использовании Docker зависимости backend уже установлены в контейнере.
+| Требование / сценарий / роль | Исходные данные и действие | Ожидаемый результат | Фактический результат |
+|---|---|---|---|
+| FR-1 / US-1 / посетитель | test_release_acceptance.py::test_release_club_lifecycle: Release Robotics, категория Science; поиск Robotics + Science + открытый набор; поиск Missing; карточка | Найден 1 кружок, по Missing — 0; карточка показывает описание, категорию, вместимость и расписание | Тест прошёл: выборки 1/0, описание Updated и аудитория 101 |
+| FR-2 / US-2 / посетитель | test_auth_and_external_endpoints.py::test_health_and_auth_register_login_flow: регистрация student1/pass123, неверный и верный вход, /auth/me | Роль student, неверный вход 401, верный выдаёт токены, me возвращает логин | Тест прошёл |
+| FR-2 / US-2 / посетитель | test_auth_and_external_endpoints.py::test_register_validation_errors: пароль x, подтверждение y; затем форма без полей | 400 и 422 | Тест прошёл: оба отказа |
+| FR-2 / US-2 / пользователь | test_release_acceptance.py::test_release_logout_revokes_refresh: release_login/ClubPass123, login, logout, refresh тем же токеном | Выход 200, обновление отозванным refresh — 401 | Тест прошёл: 200/401 |
+| FR-3 / US-3 / студент | test_release_acceptance.py::test_release_club_lifecycle: запись, повторная запись, профиль, отписка, профиль | 200, повтор 400, членство появляется и исчезает | Тест прошёл, профиль проверен до/после |
+| FR-3 / US-3 / студент | Тот же тест: закрыть набор и записаться | 400, членство не создано | Тест прошёл, current_students=0 |
+| FR-3 / US-3 / студент, регрессия ЛР5 | test_clubs_endpoints.py::test_join_club_rejects_new_student_when_full: вместимость 1, уже 1 участник, записать другого | 400 «Кружок переполнен», одно членство, кандидат отсутствует | Тест прошёл, проверена БД |
+| FR-4 / US-4 / преподаватель | test_release_acceptance.py::test_release_club_lifecycle: создать кружок, изменить описание, добавить Monday/15:00/101, прочитать карточку, удалить занятие; чужой преподаватель меняет кружок | Изменения сохранены, расписание видно, удаление 200, чужое изменение 403 | Тест прошёл: Updated, аудитория 101, запрет 403 |
+| FR-5 / US-5 / преподаватель | Тот же тест: список участников, отметка студента по занятию на 2026-12-08, повторное чтение; чужой преподаватель отмечает | Участник виден, отметка сохранена; чужая операция 403 | Тест прошёл, student_ids содержит отмеченного студента |
+| FR-7 / US-7 / администратор | test_admin_categories.py::test_admin_category_crud_and_rename_updates_clubs: создать, переименовать используемую категорию, изменить порядок, удалить свободную, сортировать с удалённым ID | Имя меняется в кружке, порядок сохраняется, удаление 204, устаревший ID — 400 | Тест прошёл; исправлен прежний неверный ожидаемый успех для удалённого ID |
+| FR-7 / US-7 / администратор | test_release_acceptance.py::test_release_admin_roles_and_category_validation: Robotics дважды и «Все», student → teacher, профиль преподавателя, админский список | 201/409/400; новая роль применяется, профиль 200, админский список 403 | Тест прошёл |
 
-Результаты локальной проверки 2026-10-27:
+## Остальные проверки
 
-- Backend suite в контейнере: **13 passed, 1 failed**. Падающий тест `test_admin_category_crud_and_rename_updates_clubs` сначала удаляет новую категорию, затем включает её ID в запрос reorder и ожидает успех. Endpoint отвечает HTTP 400, поскольку переданный набор ID не равен множеству существующих категорий. Требуется исправить сценарий теста или отдельно согласовать другое поведение API.
-- Frontend tests: **11 passed, 1 failed**. `LandingPage.integration.test.tsx` падает, потому что `LandingPage` вызывает `useAuth` вне `AuthProvider`.
-- ESLint: **не проходит**, три ошибки `@typescript-eslint/no-unused-vars` в `frontend/src/shared/components/Logo/Logo.tsx` и предупреждение о зависимости `loadAll` в `AdminProfilePage.tsx`.
-- Frontend build/type check: **успешен** (`tsc -b` + Vite). Vite предупреждает о ссылках на шрифты, не разрешённых при build-time.
-- Smoke-check: все три endpoint возвращают HTTP 200.
-- E2E в этой проверке не запускались.
+Frontend: `cd frontend`, `npm ci`, `npm test`. Дополнительная проверка ЛР4 — `npm run build` (TypeScript + Vite), также выполняется при сборке app. E2E: `npm run test:e2e`, требует приложения и браузера Playwright. Успех backend suite не подтверждает frontend tests или E2E.
 
-Во время `npm ci` npm сообщил о 22 advisory findings (1 low, 4 moderate, 15 high, 2 critical). Они не triaged в рамках этой проверки; перед релизом следует выполнить и рассмотреть `npm audit`.
+Smoke: `./scripts/check-health.ps1`. Ручные шаги для интерфейса всех обязательных FR и подготовки данных: [демонстрация](05-deployment.md#демонстрационные-данные). Кроссбраузерность NFR-1 и нагрузка NFR-2 требуют отдельных проверок.
 
-## Проверка запуска
+## CI и выпуск
 
-Протокол локальной проверки 2026-10-27: автор запустил проект в Docker Desktop на Windows; backend health endpoint и frontend вернули HTTP 200. Скрипт `scripts/check-health.ps1` проверяет дополнительно публичный каталог через Nginx proxy. Это не независимая проверка на чужой машине или чистой VM; такой повторный запуск и фиксация проверяющего остаются необходимыми.
-
-## CI
-
-Workflow `.github/workflows/ci-cd.yml` запускается для pull request в `main` при открытии, повторном открытии и добавлении коммитов. Он устанавливает backend dependencies и проверяет API кружков (`python -m pytest tests/integration/test_clubs_endpoints.py -q`), затем устанавливает frontend dependencies и проверяет production build (`npm run build`). Оба job обязательны для deploy, который запускается только при push в `main`.
-
-## Рекомендуемый критерий завершения
-
-- Backend unit/integration и frontend tests проходят.
-- `npm run lint` и `npm run build` завершаются успешно.
-- Smoke check возвращает HTTP 200 для всех трёх проверок.
-- E2E критического пользовательского сценария проходит на чистой базе.
-- Для выпуска зафиксированы дата, ОС, автор проверки и результаты команд.
-
-## Проверка свойства FR-3 для CR-1
-
-- **Проверяемая версия:** исходный код коммита `685caf4` (ветка `lab-4` до изменений ЛР-5); изменение теста только делает проверку ограничения вместимости точнее и не меняет приложение.
-- **Требование:** [FR-3 и US-3](./01-requirements.md#fr-3--запись-на-кружок-и-отписка-fr-3-ключевой).
-**Код:** обработчик [`join_club`](../backend/app/api/clubs.py); тест [`test_join_club_rejects_new_student_when_full`](../backend/tests/integration/test_clubs_endpoints.py).
-
-- **Начальное состояние:** набор открыт; `max_students=1`; в кружке уже есть один участник; кандидат — другой студент без членства.
-- **Действие:** кандидат вызывает `POST /clubs/{club_id}/join` через API test client.
-- **Признак успеха:** ответ HTTP 400 с `{"detail":"Кружок переполнен"}`; после запроса в кружке остаётся ровно одно членство, кандидат не добавлен.
-- **Команда:** `docker compose run --rm --entrypoint python backend -m pytest tests/integration/test_clubs_endpoints.py::test_join_club_rejects_new_student_when_full -q`.
-- **Ожидаемо:** тест проходит; заполненность не превышена и отказ не изменяет данные.
-- **Наблюдение:** целевой тест — `1 passed`; весь `tests/integration/test_clubs_endpoints.py` — `5 passed, 1 warning`. Предупреждение — существующая deprecation-настройка Pydantic в `app/core/config.py`.
-- **Вывод:** проверенное свойство выполняется в коде `685caf4`; предложение CR-1 относится к будущей версии и не меняет текущий критерий FR-3.
+Workflow .github/workflows/ci-cd.yml проверяет Compose и выполняет полный backend suite той же командой, что локально. Ненулевой код pytest завершает job ошибкой. Дополнительный frontend-build сохранён. Итоговый протокол: [06-release.md](06-release.md).

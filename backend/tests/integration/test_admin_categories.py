@@ -73,9 +73,6 @@ async def test_admin_category_crud_and_rename_updates_clubs(api_client, db_sessi
     blocked = await api_client.delete(f"/admin/categories/{category.id}")
     assert blocked.status_code == 409
 
-    deleted_new = await api_client.delete(f"/admin/categories/{new_id}")
-    assert deleted_new.status_code == 204
-
     reorder = await api_client.put(
         "/admin/categories/reorder",
         json={"ordered_ids": [new_id, category.id]},
@@ -83,6 +80,13 @@ async def test_admin_category_crud_and_rename_updates_clubs(api_client, db_sessi
     assert reorder.status_code == 200
     assert [item["id"] for item in reorder.json()] == [new_id, category.id]
 
+    deleted_new = await api_client.delete(f"/admin/categories/{new_id}")
+    assert deleted_new.status_code == 204
+    stale_reorder = await api_client.put(
+        "/admin/categories/reorder",
+        json={"ordered_ids": [new_id, category.id]},
+    )
+    assert stale_reorder.status_code == 400
     app.dependency_overrides.clear()
 
 
