@@ -16,3 +16,11 @@
 ## Оформление на GitHub
 
 Не подтверждены: созданный PR, успешный GitHub CI, слияние в main, итоговый merge SHA и тег lab-6. Эти результаты нельзя подменять локальными проверками. Тег следует ставить после CI и повторной проверки merge-коммита по инструкции 05-deployment.md.
+
+## Проверка чистого клона
+
+Создан отдельный каталог StudentsClubs-lab6-check через git clone --no-hardlinks, выполнен git switch --detach fac669d. `docker compose config --quiet` — код 0. `docker compose run --build --rm -T tests` — 14 passed, 1 warning, код 0 (1.87s). Отдельный Compose project использует собственные volumes, API_PORT=28000, APP_PORT=28080, S3_PORT=29000.
+
+Отправка ветки на GitHub остановлена автоматической проверкой разрешений: требуется явное подтверждение пользователя для destination github.com/KilloQ/StudentsClubs. PR и тег не опубликованы. Готовый текст PR: 07-pull-request.md.
+
+Штатный запуск в чистом клоне fac669d успешен: UI на 28080, API health на 28000 и каталог через Nginx вернули HTTP 200. Временные контейнеры чистого клона остановлены docker compose down. Основной экземпляр на 18080 оставлен запущенным.
