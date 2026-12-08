@@ -1,6 +1,7 @@
 from datetime import date
 
 import pytest
+from sqlalchemy import select
 
 from app.api.auth import get_current_user, get_current_user_optional
 from app.db.models import Club, ClubMembership, User, Announcement
@@ -59,10 +60,11 @@ async def test_clubs_list_pagination_and_validation(api_client, db_session):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_join_club_respects_capacity_and_role(api_client, db_session):
+async def test_join_club_rejects_new_student_when_full(api_client, db_session):
     teacher = User(username="teacher2", full_name="Teacher 2", password_hash="x", is_teacher=True, role="teacher")
-    student = User(username="student2", full_name="Student 2", password_hash="x", is_teacher=False, role="student")
-    db_session.add_all([teacher, student])
+    enrolled_student = User(username="student2", full_name="Student 2", password_hash="x", is_teacher=False, role="student")
+    candidate = User(username="student3", full_name="Student 3", password_hash="x", is_teacher=False, role="student")
+    db_session.add_all([teacher, enrolled_student, candidate])
     await db_session.flush()
 
     club = Club(
@@ -76,18 +78,27 @@ async def test_join_club_respects_capacity_and_role(api_client, db_session):
     db_session.add(club)
     await db_session.flush()
 
-    db_session.add(ClubMembership(club_id=club.id, student_id=student.id, joined_at=date.today()))
+    db_session.add(ClubMembership(club_id=club.id, student_id=enrolled_student.id, joined_at=date.today()))
     await db_session.commit()
 
     async def override_user():
-        return student
+        return candidate
 
     app.dependency_overrides[get_current_user] = override_user
-    full = await api_client.post(f"/clubs/{club.id}/join")
-    app.dependency_overrides.clear()
+    try:
+        full = await api_client.post(f"/clubs/{club.id}/join")
+    finally:
+        app.dependency_overrides.clear()
 
     assert full.status_code == 400
-    assert "записаны" in full.json()["detail"] or "переполнен" in full.json()["detail"]
+    assert full.json()["detail"] == "Кружок переполнен"
+
+    memberships = await db_session.execute(
+        select(ClubMembership).where(ClubMembership.club_id == club.id)
+    )
+    saved_memberships = memberships.scalars().all()
+    assert len(saved_memberships) == club.max_students
+    assert all(membership.student_id != candidate.id for membership in saved_memberships)
 
 
 @pytest.mark.integration
