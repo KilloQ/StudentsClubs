@@ -40,3 +40,34 @@ React-клиент обращается к FastAPI JSON API. В production/Compo
 - API организован по предметным областям в отдельных routers.
 - Данные хранятся в PostgreSQL; файловое содержимое вынесено в объектное хранилище.
 - В проекте пока нет отдельных зафиксированных ADR и версионируемых миграций Alembic. Решения по их введению оставить для обсуждения в последующих работах.
+
+## CR-1: очередь ожидания
+
+Схема показывает действующий путь записи и места, которые придётся расширить для предложения CR-1. Текущий отказ при полной вместимости остаётся поведением версии, проверяемой в ЛР-5; пунктиром отмечено будущее изменение.
+
+```mermaid
+sequenceDiagram
+    actor Student as Студент
+    participant UI as ClubPage.tsx
+    participant Client as frontend/src/api/clubs.ts
+    participant API as backend/app/api/clubs.py
+    participant DB as PostgreSQL
+    Student->>UI: Нажать «Записаться»
+    UI->>Client: joinClub(clubId)
+    Client->>API: POST /clubs/{club_id}/join
+    API->>DB: Прочитать кружок, членство и число участников
+    alt Кружок заполнен — текущее поведение
+        API-->>Client: HTTP 400 «Кружок переполнен»
+        Client-->>UI: Ошибка записи
+        UI-->>Student: Показать ошибку
+        Note over API,DB: ClubMembership не изменяется
+    else Есть место
+        API->>DB: Создать ClubMembership
+        API-->>UI: Успех
+    end
+    Note over Client,DB: Будущая версия CR-1: очередь, позиция и атомарное продвижение ожидающего
+```
+
+**Файлы текущего пути:** кнопка и обработчик [`ClubPage.tsx`](../frontend/src/pages/Club/ClubPage.tsx), вызов [`joinClub`](../frontend/src/api/clubs.ts), endpoint [`join_club`](../backend/app/api/clubs.py), модель [`ClubMembership`](../backend/app/db/models.py).
+
+**Изменения для будущей версии CR-1:** отдельная модель и таблица очереди в `backend/app/db/models.py` и схема/миграция; обновление join/leave и транзакционного продвижения в `backend/app/api/clubs.py`; представление ожидания и позиции в API-схемах, `frontend/src/api/clubs.ts`, `ClubPage.tsx` и профиле; обновление контракта и интеграционных тестов.
